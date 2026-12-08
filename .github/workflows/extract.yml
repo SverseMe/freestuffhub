@@ -1,0 +1,38 @@
+name: Extract site files
+
+on:
+  workflow_dispatch:
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: List zip contents
+        run: unzip -l freestuffhub-553-fast.zip
+      - name: Extract and clean up
+        run: |
+          unzip -o freestuffhub-553-fast.zip
+          rm freestuffhub-553-fast.zip
+          if [ ! -f index.html ]; then
+            subdir=$(find . -maxdepth 3 -name index.html -not -path './.git/*' -print -quit | xargs -r dirname)
+            echo "index.html found in: $subdir"
+            if [ -n "$subdir" ] && [ "$subdir" != "." ]; then
+              mv "$subdir"/* .
+              rmdir "$subdir" 2>/dev/null || true
+            fi
+          fi
+          ls -la
+          test -f index.html
+          test -f sitemap.xml
+          ls -la favicon.ico favicon.png
+      - name: Commit extracted files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status --short
+          git commit -m "Extract site files from zip" || echo "Nothing to commit"
+          git push
